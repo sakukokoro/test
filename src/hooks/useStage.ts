@@ -10,7 +10,7 @@ type Player = {
     collided: boolean;
 };
 
-export const useStage = (player: Player, resetPlayer: () => void) => {
+export const useStage = (player: Player, ghostPlayer: Player, resetPlayer: () => void) => {
     const [stage, setStage] = useState(createStage());
     const [rowsCleared, setRowsCleared] = useState(0);
 
@@ -34,6 +34,21 @@ export const useStage = (player: Player, resetPlayer: () => void) => {
                 row.map((cell: any[]) => (cell[1] === 'clear' ? [0, 'clear'] : cell))
             );
 
+            // Draw the ghost tetromino
+            ghostPlayer.tetromino.forEach((row, y) => {
+                row.forEach((value, x) => {
+                    if (value !== 0) {
+                        if (newStage[y + ghostPlayer.pos.y] && newStage[y + ghostPlayer.pos.y][x + ghostPlayer.pos.x]) {
+                            newStage[y + ghostPlayer.pos.y][x + ghostPlayer.pos.x] = [
+                                value,
+                                'ghost',
+                            ];
+                        }
+                    }
+                });
+            });
+
+            // Draw the player tetromino
             player.tetromino.forEach((row, y) => {
                 row.forEach((value, x) => {
                     if (value !== 0) {
@@ -56,7 +71,7 @@ export const useStage = (player: Player, resetPlayer: () => void) => {
         };
 
         setStage(prev => updateStage(prev));
-    }, [player, resetPlayer]);
+    }, [player, ghostPlayer, resetPlayer]);
 
     return { stage, setStage, rowsCleared };
 };

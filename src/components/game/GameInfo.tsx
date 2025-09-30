@@ -1,8 +1,8 @@
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { TETROMINOS } from '@/lib/tetris';
+import { Button } from '@/components/ui/button';
 import Cell from './Cell';
-import { ArrowLeft, ArrowRight, ArrowUp, ArrowDown } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Space } from 'lucide-react';
 
 type GameInfoProps = {
   score: number;
@@ -11,6 +11,8 @@ type GameInfoProps = {
   nextTetromino: {
     shape: (string | number)[][];
   };
+  onPause: () => void;
+  isPaused: boolean;
 };
 
 const NextBlock: React.FC<{ tetromino: { shape: (string | number)[][] } }> = ({ tetromino }) => {
@@ -51,45 +53,47 @@ const GameControls = () => (
             <div className="flex items-center gap-2">
                 <ArrowUp className="w-5 h-5" /> Rotate
             </div>
+            <div className="flex items-center gap-2">
+                <Space className="w-5 h-5" /> Hard Drop
+            </div>
         </CardContent>
     </Card>
 );
 
-const GameInfo: React.FC<GameInfoProps> = ({ score, lines, level, nextTetromino }) => {
+const GameInfo: React.FC<GameInfoProps> = ({ score, lines, level, nextTetromino, onPause, isPaused }) => {
   return (
     <div className="w-full md:w-64 space-y-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>Score</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-2xl font-bold text-accent">{score}</p>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Stats</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          <div>
-            <p className="text-sm text-muted-foreground">Lines</p>
-            <p className="text-lg font-semibold">{lines}</p>
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground">Level</p>
-            <p className="text-lg font-semibold">{level}</p>
-          </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Next</CardTitle>
-        </CardHeader>
-        <CardContent className="flex justify-center items-center h-24">
-          {nextTetromino && <NextBlock tetromino={nextTetromino} />}
-        </CardContent>
-      </Card>
-      <GameControls />
+        <Card>
+            <CardHeader>
+                <CardTitle>Stats</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+                <div>
+                    <p className="text-sm text-muted-foreground">Score</p>
+                    <p className="text-2xl font-bold text-accent">{score}</p>
+                </div>
+                <div>
+                    <p className="text-sm text-muted-foreground">Lines</p>
+                    <p className="text-lg font-semibold">{lines}</p>
+                </div>
+                <div>
+                    <p className="text-sm text-muted-foreground">Level</p>
+                    <p className="text-lg font-semibold">{level}</p>
+                </div>
+            </CardContent>
+        </Card>
+        <Card>
+            <CardHeader>
+            <CardTitle>Next</CardTitle>
+            </CardHeader>
+            <CardContent className="flex justify-center items-center h-24">
+            {nextTetromino && <NextBlock tetromino={nextTetromino} />}
+            </CardContent>
+        </Card>
+        <Button onClick={onPause} className="w-full">
+            {isPaused ? 'Resume' : 'Pause'}
+        </Button>
+        <GameControls />
     </div>
   );
 };

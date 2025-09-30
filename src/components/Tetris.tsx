@@ -19,7 +19,7 @@ import { usePlayer } from '@/hooks/usePlayer';
 import { useStage } from '@/hooks/useStage';
 import { useInterval } from '@/hooks/useInterval';
 
-import { createStage, TETROMINOS, randomTetromino } from '@/lib/tetris';
+import { createStage, randomTetromino } from '@/lib/tetris';
 
 const linePoints = [40, 100, 300, 1200];
 
@@ -27,15 +27,31 @@ const Tetris = () => {
   const [dropTime, setDropTime] = useState<number | null>(null);
   const [gameOver, setGameOver] = useState(false);
   const [gameStarted, setGameStarted] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
 
   const [score, setScore] = useState(0);
   const [rows, setRows] = useState(0);
   const [level, setLevel] = useState(0);
 
   const { player, updatePlayerPos, resetPlayer, playerRotate, checkCollision } = usePlayer();
-  const { stage, setStage, rowsCleared } = useStage(player, resetPlayer);
+  const [ghostPlayer, setGhostPlayer] = useState(player);
+  const { stage, setStage, rowsCleared } = useStage(player, ghostPlayer, resetPlayer);
   
   const [nextTetromino, setNextTetromino] = useState(randomTetromino());
+
+  const calculateGhostPlayer = useCallback(() => {
+    if (!checkCollision(player, stage, { x: 0, y: 0 })) {
+      let newY = player.pos.y;
+      while (!checkCollision(player, stage, { x: 0, y: newY - player.pos.y + 1 })) {
+        newY++;
+      }
+      setGhostPlayer({ ...player, pos: { ...player.pos, y: newY } });
+    }
+  }, [player, stage, checkCollision]);
+
+  useEffect(() => {
+    calculateGhostPlayer();
+  }, [player, calculateGhostPlayer]);
 
   const startGame = () => {
     setStage(createStage());
@@ -46,16 +62,25 @@ const Tetris = () => {
     setRows(0);
     setLevel(0);
     setGameStarted(true);
+    setIsPaused(false);
     setNextTetromino(randomTetromino());
   };
 
+  const togglePause = () => {
+    if (gameStarted && !gameOver) {
+      setIsPaused(prev => !prev);
+    }
+  };
+
   const movePlayer = (dir: number) => {
-    if (!checkCollision(player, stage, { x: dir, y: 0 })) {
+    if (!checkCollision(player, stage, { x: dir, y: 0 }) && !isPaused) {
       updatePlayerPos({ x: dir, y: 0, collided: false });
     }
   };
 
   const drop = () => {
+    if (isPaused || gameOver) return;
+
     if (rows > (level + 1) * 10) {
       setLevel(prev => prev + 1);
       setDropTime(1000 / (level + 1) + 200);
@@ -72,12 +97,19 @@ const Tetris = () => {
   };
   
   const dropPlayer = () => {
+    if (isPaused) return;
     setDropTime(null);
     drop();
   };
 
+  const hardDrop = () => {
+    if (isPaused) return;
+    calculateGhostPlayer();
+    updatePlayerPos({ x: 0, y: ghostPlayer.pos.y - player.pos.y, collided: true });
+  };
+
   const keyUp = ({ keyCode }: { keyCode: number }) => {
-    if (!gameOver && gameStarted) {
+    if (!gameOver && gameStarted && !isPaused) {
       if (keyCode === 40) { // Down arrow
         setDropTime(1000 / (level + 1) + 200);
       }
@@ -86,6 +118,12 @@ const Tetris = () => {
 
   const move = ({ keyCode }: { keyCode: number }) => {
     if (!gameOver && gameStarted) {
+        if (keyCode === 80) { // P key for pause
+            togglePause();
+            return;
+        }
+        if (isPaused) return;
+
       if (keyCode === 37) { // Left arrow
         movePlayer(-1);
       } else if (keyCode === 39) { // Right arrow
@@ -94,6 +132,8 @@ const Tetris = () => {
         dropPlayer();
       } else if (keyCode === 38) { // Up arrow
         playerRotate(stage, 1);
+      } else if (keyCode === 32) { // Space bar for hard drop
+        hardDrop();
       }
     }
   };
@@ -107,31 +147,15 @@ const Tetris = () => {
 
   useEffect(() => {
     if (player.collided) {
-        const newTetromino = nextTetromino;
-        setNextTetromino(randomTetromino());
-        
-        const newPlayerState = {
-            pos: { x: 4, y: 0 },
-            tetromino: newTetromino.shape,
-            collided: false,
-        };
-
-        if (checkCollision(newPlayerState, stage, { x: 0, y: 0 })) {
-            setGameOver(true);
-            setDropTime(null);
-        }
-
         resetPlayer();
-        // Manually update player to use next tetromino
-        // This is a bit of a hack to get around the useCallback in usePlayer
-        setPlayer(newPlayerState)
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [player.collided]);
+  }, [player.collided, resetPlayer]);
 
 
   useInterval(() => {
-    drop();
+    if (!isPaused) {
+      drop();
+    }
   }, dropTime);
 
   const GameArea = () => (
@@ -143,7 +167,14 @@ const Tetris = () => {
         onKeyUp={keyUp}
       >
         <GameBoard stage={stage} />
-        <GameInfo score={score} lines={rows} level={level} nextTetromino={nextTetromino} />
+        <GameInfo 
+            score={score} 
+            lines={rows} 
+            level={level} 
+            nextTetromino={nextTetromino}
+            onPause={togglePause}
+            isPaused={isPaused} 
+        />
     </div>
   )
 
@@ -174,8 +205,5 @@ const Tetris = () => {
     </div>
   );
 };
-
-// A workaround to set player state outside of the hook
-const setPlayer = (p: any) => usePlayer.prototype.setPlayer(p);
 
 export default Tetris;

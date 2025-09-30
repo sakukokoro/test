@@ -1,7 +1,8 @@
 import { useState, useCallback } from 'react';
 
 import { TETROMINOS, randomTetromino } from '@/lib/tetris';
-import { STAGE_WIDTH, STAGE_HEIGHT } from '@/lib/tetris';
+import { STAGE_WIDTH } from '@/lib/tetris';
+import { WALL_KICK_DATA } from '@/lib/srs';
 
 type Player = {
     pos: {
@@ -9,14 +10,17 @@ type Player = {
         y: number;
     };
     tetromino: (string | number)[][];
+    type: keyof typeof TETROMINOS;
+    rotation: number;
     collided: boolean;
 };
-
 
 export const usePlayer = () => {
     const [player, setPlayer] = useState<Player>({
         pos: { x: 0, y: 0 },
         tetromino: TETROMINOS[0].shape,
+        type: 0,
+        rotation: 0,
         collided: false,
     });
 
@@ -30,21 +34,24 @@ export const usePlayer = () => {
 
     const playerRotate = (stage: any[][], dir: number) => {
         const clonedPlayer = JSON.parse(JSON.stringify(player));
+        const newRotation = (clonedPlayer.rotation + dir + 4) % 4;
         clonedPlayer.tetromino = rotate(clonedPlayer.tetromino, dir);
 
-        const pos = clonedPlayer.pos.x;
-        let offset = 1;
-        while(checkCollision(clonedPlayer, stage, { x: 0, y: 0 })) {
-            clonedPlayer.pos.x += offset;
-            offset = -(offset + (offset > 0 ? 1 : -1));
-            if (offset > clonedPlayer.tetromino[0].length) {
-                rotate(clonedPlayer.tetromino, -dir);
-                clonedPlayer.pos.x = pos;
+        const rotationKey = `${clonedPlayer.rotation}>${newRotation}`;
+        const wallKickOffsets = WALL_KICK_DATA[clonedPlayer.type][rotationKey];
+
+        for (const offset of wallKickOffsets) {
+            const [x, y] = offset;
+            clonedPlayer.pos.x += x;
+            clonedPlayer.pos.y += y;
+            if (!checkCollision(clonedPlayer, stage, { x: 0, y: 0 })) {
+                clonedPlayer.rotation = newRotation;
+                setPlayer(clonedPlayer);
                 return;
             }
+            clonedPlayer.pos.x -= x;
+            clonedPlayer.pos.y -= y;
         }
-
-        setPlayer(clonedPlayer);
     }
 
     const updatePlayerPos = ({ x, y, collided }: { x: number, y: number, collided: boolean }) => {
@@ -56,9 +63,12 @@ export const usePlayer = () => {
     };
 
     const resetPlayer = useCallback(() => {
+        const newTetromino = randomTetromino();
         setPlayer({
             pos: { x: STAGE_WIDTH / 2 - 1, y: 0 },
-            tetromino: randomTetromino().shape,
+            tetromino: newTetromino.shape,
+            type: newTetromino.type,
+            rotation: 0,
             collided: false,
         });
     }, []);
