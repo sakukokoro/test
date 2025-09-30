@@ -13,6 +13,7 @@ type Player = {
     type: keyof typeof TETROMINOS;
     rotation: number;
     collided: boolean;
+    lastMoveWasRotation: boolean;
 };
 
 export const usePlayer = () => {
@@ -22,6 +23,7 @@ export const usePlayer = () => {
         type: 0,
         rotation: 0,
         collided: false,
+        lastMoveWasRotation: false,
     });
 
     const rotate = (matrix: (string | number)[][], dir: number) => {
@@ -46,6 +48,7 @@ export const usePlayer = () => {
             clonedPlayer.pos.y += y;
             if (!checkCollision(clonedPlayer, stage, { x: 0, y: 0 })) {
                 clonedPlayer.rotation = newRotation;
+                clonedPlayer.lastMoveWasRotation = true;
                 setPlayer(clonedPlayer);
                 return;
             }
@@ -59,6 +62,7 @@ export const usePlayer = () => {
             ...prev,
             pos: { x: (prev.pos.x += x), y: (prev.pos.y += y) },
             collided,
+            lastMoveWasRotation: false,
         }));
     };
 
@@ -70,21 +74,22 @@ export const usePlayer = () => {
             type: newTetromino.type,
             rotation: 0,
             collided: false,
+            lastMoveWasRotation: false,
         });
     }, []);
 
     const checkCollision = (
-        player: Player,
+        p: Player,
         stage: any[][],
         { x: moveX, y: moveY }: { x: number; y: number }
       ) => {
-        for (let y = 0; y < player.tetromino.length; y += 1) {
-          for (let x = 0; x < player.tetromino[y].length; x += 1) {
-            if (player.tetromino[y][x] !== 0) {
+        for (let y = 0; y < p.tetromino.length; y += 1) {
+          for (let x = 0; x < p.tetromino[y].length; x += 1) {
+            if (p.tetromino[y][x] !== 0) {
               if (
-                !stage[y + player.pos.y + moveY] ||
-                !stage[y + player.pos.y + moveY][x + player.pos.x + moveX] ||
-                stage[y + player.pos.y + moveY][x + player.pos.x + moveX][1] !==
+                !stage[y + p.pos.y + moveY] ||
+                !stage[y + p.pos.y + moveY][x + p.pos.x + moveX] ||
+                stage[y + p.pos.y + moveY][x + p.pos.x + moveX][1] !==
                   'clear'
               ) {
                 return true;
@@ -95,5 +100,22 @@ export const usePlayer = () => {
         return false;
       };
 
-    return { player, updatePlayerPos, resetPlayer, playerRotate, checkCollision };
+      const isTSpin = (stage: any[][]) => {
+        if (player.type !== 'T' || !player.lastMoveWasRotation) {
+            return false;
+        }
+
+        const corners = [
+            stage[player.pos.y]?.[player.pos.x],
+            stage[player.pos.y]?.[player.pos.x + 2],
+            stage[player.pos.y + 2]?.[player.pos.x],
+            stage[player.pos.y + 2]?.[player.pos.x + 2],
+        ];
+
+        const filledCorners = corners.filter(corner => corner && corner[1] !== 'clear').length;
+
+        return filledCorners >= 3;
+      }
+
+    return { player, updatePlayerPos, resetPlayer, playerRotate, checkCollision, isTSpin };
 };

@@ -22,6 +22,7 @@ import { useInterval } from '@/hooks/useInterval';
 import { createStage, randomTetromino } from '@/lib/tetris';
 
 const linePoints = [40, 100, 300, 1200];
+const tSpinPoints = [400, 800, 1200, 1600];
 
 const Tetris = () => {
   const [dropTime, setDropTime] = useState<number | null>(null);
@@ -33,7 +34,7 @@ const Tetris = () => {
   const [rows, setRows] = useState(0);
   const [level, setLevel] = useState(0);
 
-  const { player, updatePlayerPos, resetPlayer, playerRotate, checkCollision } = usePlayer();
+  const { player, updatePlayerPos, resetPlayer, playerRotate, checkCollision, isTSpin } = usePlayer();
   const [ghostPlayer, setGhostPlayer] = useState(player);
   const { stage, setStage, rowsCleared } = useStage(player, ghostPlayer, resetPlayer);
   
@@ -99,13 +100,16 @@ const Tetris = () => {
   const dropPlayer = () => {
     if (isPaused) return;
     setDropTime(null);
+    setScore(prev => prev + 1);
     drop();
   };
 
   const hardDrop = () => {
     if (isPaused) return;
     calculateGhostPlayer();
-    updatePlayerPos({ x: 0, y: ghostPlayer.pos.y - player.pos.y, collided: true });
+    const dropDistance = ghostPlayer.pos.y - player.pos.y;
+    setScore(prev => prev + dropDistance * 2);
+    updatePlayerPos({ x: 0, y: dropDistance, collided: true });
   };
 
   const keyUp = ({ keyCode }: { keyCode: number }) => {
@@ -140,10 +144,14 @@ const Tetris = () => {
 
   useEffect(() => {
     if (rowsCleared > 0) {
-        setScore(prev => prev + linePoints[rowsCleared - 1] * (level + 1));
+        if (isTSpin(stage)) {
+            setScore(prev => prev + tSpinPoints[rowsCleared] * (level + 1));
+        } else {
+            setScore(prev => prev + linePoints[rowsCleared - 1] * (level + 1));
+        }
         setRows(prev => prev + rowsCleared);
     }
-  }, [rowsCleared, level]);
+  }, [rowsCleared, level, isTSpin, stage]);
 
   useEffect(() => {
     if (player.collided) {
